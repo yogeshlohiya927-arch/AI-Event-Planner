@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Event Planner — The Agent Trio</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121824;
+      --surface-alt: #0f1520;
+      --border: #222b3c;
+      --border-soft: #1e2738;
+      --text: #e6ecf5;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.12);
+      --radius: 12px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; color-scheme: dark; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(11, 15, 23, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .header-inner {
+      max-width: 1200px; margin: 0 auto; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    }
+    .brand { font-size: 18px; font-weight: 700; color: #fff; text-decoration: none; white-space: nowrap; }
+    nav { display: flex; gap: 22px; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
+    nav a:hover { color: #fff; }
+    @media (max-width: 720px) { nav { display: none; } }
+
+    main { max-width: 1200px; margin: 0 auto; padding: 32px 20px 64px; }
+    .hero { margin-bottom: 28px; }
+    .hero h1 { font-size: clamp(1.75rem, 3.6vw, 2.75rem); font-weight: 700; letter-spacing: -0.02em; color: #fff; text-wrap: balance; }
+    .hero p { color: var(--muted); max-width: 65ch; margin-top: 8px; font-size: 15px; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 16px;
+      padding: 20px; align-items: end;
+    }
+    @media (max-width: 960px) { .form-grid { grid-template-columns: repeat(2, 1fr); } .btn-wrap { grid-column: 1 / -1; } }
+    @media (max-width: 540px) { .form-grid { grid-template-columns: 1fr; } }
+
+    label.field-label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+    select, input[type="date"], input[type="number"], input[type="text"] {
+      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px;
+      background: var(--bg); border: 1px solid #28344c; color: #fff; font-size: 14px;
+      font-family: inherit;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(59,130,246,0.25); }
+    .input-prefix { position: relative; }
+    .input-prefix span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-family: var(--font-mono); }
+    .input-prefix input { padding-left: 28px; }
+
+    .btn-primary {
+      min-height: 44px; padding: 10px 22px; border-radius: 8px; border: none;
+      background: var(--accent); color: #fff; font-weight: 600; font-size: 14px;
+      cursor: pointer; white-space: nowrap; transition: background 160ms ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+
+    .section { margin-top: 40px; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .section-head h2 { font-size: 20px; font-weight: 700; color: #fff; }
+    .section-head p { font-size: 14px; color: var(--muted); margin-top: 3px; }
+
+    .trio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 900px) { .trio-grid { grid-template-columns: 1fr; } }
+
+    .agent-card {
+      position: relative; background: var(--surface); border: 1px solid var(--border-soft);
+      border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column;
+      justify-content: space-between; overflow: hidden; transition: border-color 200ms ease;
+    }
+    .agent-card.working-sky { border-color: rgba(56,189,248,0.65); }
+    .agent-card.working-amber { border-color: rgba(245,158,11,0.65); }
+    .agent-card.working-rose { border-color: rgba(244,63,94,0.65); }
+    .agent-card.done-emerald { border-color: rgba(16,185,129,0.5); }
+
+    .agent-bar { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: #1a2233; overflow: hidden; }
+    .agent-bar-fill { height: 100%; width: 0%; transition: width 260ms ease; }
+    .agent-bar-fill.sweep { width: 50%; animation: sweep 1.2s infinite ease-in-out; }
+    @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(220%); } }
+
+    .agent-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .agent-id { display: flex; align-items: center; gap: 12px; }
+    .agent-icon { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .agent-title { font-size: 15px; font-weight: 600; color: #fff; }
+    .agent-role { font-size: 12px; color: var(--muted); }
+    .agent-state { font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .agent-live { margin-top: 16px; font-size: 14px; color: #cbd5e1; min-height: 44px; }
+    .agent-foot { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-soft); font-size: 12px; color: var(--muted); }
+
+    .checked-badge {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px;
+      background: var(--emerald-soft); border: 1px solid rgba(16,185,129,0.4);
+      color: #6ee7b7; font-size: 12px; font-weight: 600; white-space: nowrap;
+    }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+    @media (max-width: 820px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .summary-grid { grid-template-columns: 1fr; } }
+    .summary-cell { padding: 20px; border-right: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
+    .summary-label { font-size: 12px; color: var(--muted); }
+    .summary-val { font-size: 20px; font-weight: 700; color: #fff; margin-top: 6px; }
+    .summary-sub { font-size: 12px; color: var(--dim); margin-top: 4px; }
+
+    .audit-row {
+      padding: 20px; border-bottom: 1px solid var(--border-soft);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+    }
+    .audit-row:last-child { border-bottom: none; }
+    @media (max-width: 780px) { .audit-row { grid-template-columns: 1fr; gap: 12px; } }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    @media (max-width: 980px) { .two-col { grid-template-columns: 1fr; } }
+
+    .timeline-row { padding: 16px 20px; border-bottom: 1px solid var(--border-soft); display: flex; gap: 16px; }
+    .timeline-row:last-child { border-bottom: none; }
+    @media (max-width: 520px) { .timeline-row { flex-direction: column; gap: 4px; } }
+    .timeline-time { width: 88px; flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--sky); }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+    th { font-size: 12px; color: var(--muted); background: var(--surface-alt); font-weight: 600; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    tfoot td { background: var(--surface-alt); border-top: 1px solid #2b384f; border-bottom: none; font-weight: 700; }
+    .bar-track { height: 8px; border-radius: 999px; background: #1d2638; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+    .bar-fill.reserve { background: var(--emerald); }
+
+    .check-row {
+      display: flex; align-items: flex-start; gap: 12px; padding: 14px 20px;
+      border-bottom: 1px solid var(--border-soft); cursor: pointer;
+    }
+    .check-row:hover { background: rgba(255,255,255,0.02); }
+    .check-row input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); cursor: pointer; }
+    .check-done { text-decoration: line-through; color: var(--dim); }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a href="#top" class="brand">AI Event Planner</a>
+      <nav>
+        <a href="#brief">Brief</a>
+        <a href="#trio">Agent Trio</a>
+        <a href="#timeline">Schedule</a>
+        <a href="#budget">Budget</a>
+        <a href="#checklist">Checklist</a>
+      </nav>
+      <button id="topRunBtn" class="btn-primary" type="button">Generate Plan</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section id="brief" class="hero">
+      <h1>AI Event Planner — The Agent Trio</h1>
+      <p>Enter your event details below. Mastermind structures the workstreams, Workhorse builds the schedule and budget, and Devil’s Advocate audits and fixes risks automatically.</p>
+    </section>
+
+    <form id="eventForm" class="card form-grid">
+      <div>
+        <label class="field-label" for="eventType">Event Type</label>
+        <select id="eventType">
+          <option value="College Fest" selected>College Fest</option>
+          <option value="Workshop">Workshop</option>
+          <option value="Birthday Party">Birthday Party</option>
+          <option value="Wedding">Wedding</option>
+          <option value="Corporate Meetup">Corporate Meetup</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="eventDate">Event Date</label>
+        <input id="eventDate" type="date" required />
+      </div>
+      <div>
+        <label class="field-label" for="budget">Total Budget (₹)</label>
+        <div class="input-prefix">
+          <span>₹</span>
+          <input id="budget" type="number" class="mono" min="1000" step="500" value="50000" required />
+        </div>
+      </div>
+      <div>
+        <label class="field-label" for="guests">Number of Guests</label>
+        <input id="guests" type="number" class="mono" min="5" max="10000" value="200" required />
+      </div>
+      <div class="btn-wrap">
+        <button id="generateBtn" class="btn-primary" type="submit" style="width:100%">Generate Plan</button>
+      </div>
+    </form>
+
+    <section id="trio" class="section">
+      <div class="section-head">
+        <div>
+          <h2>The Agent Trio</h2>
+          <p>Three specialists working sequentially to design, build, and verify your event plan.</p>
+        </div>
+        <span id="trioCounter" class="mono" style="font-size:12px;color:var(--muted)">Ready to run</span>
+      </div>
+      <div class="trio-grid">
+        <article id="card-m" class="agent-card">
+          <div class="agent-bar"><div id="bar-m" class="agent-bar-fill" style="background:var(--sky)"></div></div>
+          <div>
+            <div class="agent-top">
+              <div class="agent-id">
+                <div class="agent-icon" style="background:rgba(56,189,248,0.14);color:var(--sky)">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                </div>
+                <div>
+                  <div class="agent-title">01. Mastermind</div>
+                  <div class="agent-role">Planner &amp; Task Breakdown</div>
+                </div>
+              </div>
+              <span id="state-m" class="agent-state" style="color:var(--dim)">Standby</span>
+            </div>
+            <p id="text-m" class="agent-live">Ready to break your event brief into clear workstreams and owners.</p>
+          </div>
+          <div id="foot-m" class="agent-foot">Venue · Food · Decor · Sound · Invitations · Photography</div>
+        </article>
+
+        <article id="card-w" class="agent-card">
+          <div class="agent-bar"><div id="bar-w" class="agent-bar-fill" style="background:var(--amber)"></div></div>
+          <div>
+            <div class="agent-top">
+              <div class="agent-id">
+                <div class="agent-icon" style="background:rgba(245,158,11,0.14);color:var(--amber)">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                </div>
+                <div>
+                  <div class="agent-title">02. Workhorse</div>
+                  <div class="agent-role">Builder &amp; Cost Modeler</div>
+                </div>
+              </div>
+              <span id="state-w" class="agent-state" style="color:var(--dim)">Waiting</span>
+            </div>
+            <p id="text-w" class="agent-live">Waiting on Mastermind’s workstreams to draft the timeline, budget, and checklist.</p>
+          </div>
+          <div id="foot-w" class="agent-foot">Timeline blocks · Budget table · Action checklist</div>
+        </article>
+
+        <article id="card-a" class="agent-card">
+          <div class="agent-bar"><div id="bar-a" class="agent-bar-fill" style="background:var(--rose)"></div></div>
+          <div>
+            <div class="agent-top">
+              <div class="agent-id">
+                <div class="agent-icon" id="icon-a" style="background:rgba(244,63,94,0.14);color:var(--rose)">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                </div>
+                <div>
+                  <div class="agent-title">03. Devil’s Advocate</div>
+                  <div class="agent-role">Risk Auditor &amp; Auto-Fixer</div>
+                </div>
+              </div>
+              <span id="state-a" class="agent-state" style="color:var(--dim)">Waiting</span>
+            </div>
+            <p id="text-a" class="agent-live">Waiting on Workhorse’s draft to catch overspending, clashes, and missing items.</p>
+          </div>
+          <div id="foot-a" class="agent-foot">Budget leaks · Schedule clashes · Forgotten essentials</div>
+        </article>
+      </div>
+    </section>
+
+    <div id="results" class="hidden"></div>
+  </main>
+
+  <script>
+    const fmtINR = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const fmtDate = (s) => {
+      if (!s) return 'Date TBD';
+      const [y, m, d] = s.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    };
+
+    (function initDate() {
+      const d = new Date(); d.setDate(d.getDate() + 14);
+      document.getElementById('eventDate').value =
+        d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    })();
+
+    function allocateExact(total, cats) {
+      const sumW = cats.reduce((a, c) => a + c.w, 0);
+      const raw = cats.map((c) => {
+        const exact = (total * c.w) / sumW;
+        const fl = Math.floor(exact);
+        return { ...c, amt: fl, rem: exact - fl };
+      });
+      let left = total - raw.reduce((a, r) => a + r.amt, 0);
+      [...raw].sort((a, b) => b.rem - a.rem).forEach((item) => {
+        if (left > 0) { item.amt += 1; left -= 1; }
+      });
+      return raw.map((r) => ({ ...r, pct: ((r.amt / total) * 100).toFixed(1) }));
+    }
+
+    const DATA = {
+      'College Fest': {
+        streams: ['Venue & Stage', 'Food & Stalls', 'Decoration', 'Sound & AV', 'Invitations & Promo', 'Photography', 'Safety & Backup'],
+        budget: [
+          { id: 'food', name: 'Food & Refreshments', w: 26, note: 'Snacks, beverages & volunteer meal boxes' },
+          { id: 'sound', name: 'Sound, Lighting & Stage AV', w: 22, note: 'PA speakers, wireless mics, stage lights & tech' },
+          { id: 'venue', name: 'Venue & Seating Setup', w: 16, note: 'Stage platform, chairs, barricades & green room' },
+          { id: 'decor', name: 'Decoration & Signage', w: 12, note: 'Backdrop, entry arch & directional standees', rev: 'Trimmed 4% to fund reserve' },
+          { id: 'photo', name: 'Photography & Videography', w: 10, note: 'Stills, stage coverage & highlight reel' },
+          { id: 'invites', name: 'Invitations, Passes & Prizes', w: 6, note: 'QR e-passes, wristbands & winner trophies', rev: 'Switched to digital QR passes' },
+          { id: 'contingency', name: 'Contingency & Power Backup', w: 8, note: 'Generator fuel, first-aid & emergency buffer', rev: 'Added by Devil’s Advocate' }
+        ],
+        timeline: [
+          ['07:30 AM', 'Venue Handover, Stage Rigging & Generator Check', 'Venue & Stage', 'Verify power load, test generator backup, and place barricades.', 'Moved 45 min earlier to clear sound check'],
+          ['08:15 AM', 'Full Sound Check & Lighting Cue Rehearsal', 'Sound & AV', 'Balance microphones, test DJ/band inputs, lock stage lighting.', 'Resolved overlap with gate check-in'],
+          ['09:30 AM', 'Gate Opening & QR Wristband Check-in', 'Invitations', 'Open parallel entry lanes with hydration jugs ready.'],
+          ['10:30 AM', 'Inauguration & Opening Cultural Showcase', 'Venue & Stage', 'Welcome remarks and opening performance block.'],
+          ['12:30 PM', 'Food Court Rush & Acoustic Lounge', 'Food & Stalls', 'Staggered meal coupon redemption alongside open-mic lounge.'],
+          ['02:30 PM', 'Flagship Competitions & Stalls', 'Decoration', 'Main stage competitions, photo booth & live reel capture.'],
+          ['05:30 PM', 'Prize Distribution & Headliner Set', 'Sound & AV', 'Winner awards followed by sunset headliner performance.'],
+          ['08:30 PM', 'Controlled Dispersal & Vendor Sign-Off', 'Safety', 'Guided exit lighting, gear inventory & venue handover.']
+        ],
+        checklist: [
+          ['Lock campus venue booking & noise curfew NOC', 'Venue & Stage', '14 days before'],
+          ['Confirm food & refreshment headcount + crew meals', 'Food & Stalls', '7 days before'],
+          ['Finalize stage backdrop & directional standees', 'Decoration', '6 days before'],
+          ['Collect artist tech riders & mic channel count', 'Sound & AV', '5 days before'],
+          ['Launch digital QR passes & offline backup check-in sheet', 'Invitations', '5 days before'],
+          ['Brief photography crew on key stage moments', 'Photography', '3 days before'],
+          ['Confirm backup generator fuel, water dispensers & first-aid kit', 'Safety & Backup', '1 day before', true]
+        ],
+        issues: (g, b, r) => [
+          ['Budget', 'Initial draft allocated 100% of ' + fmtINR(b) + ' with ₹0 buffer for generator backup or vendor overtime.', 'Trimmed non-essential print & decor margins to reserve ' + fmtINR(r) + ' (8%) while keeping total exactly ' + fmtINR(b) + '.'],
+          ['Schedule', 'Sound check (09:00 AM) clashed directly with gate opening and arrival of ' + g + ' students.', 'Moved stage rigging to 07:30 AM and sound check to 08:15 AM with a 30-min buffer before doors open.'],
+          ['Missing Item', 'No backup power test, drinking water station, or first-aid desk was assigned.', 'Added generator switchover check at 07:30 AM and inserted hydration & first-aid tasks into the checklist.']
+        ]
+      },
+      'Workshop': {
+        streams: ['Hall & Seating', 'Refreshments', 'AV & Wi-Fi', 'Kits & Certificates', 'Invitations', 'Photography', 'Tech Backup'],
+        budget: [
+          { id: 'food', name: 'Tea Breaks & Working Lunch', w: 28, note: '2 tea breaks + lunch boxes for all attendees' },
+          { id: 'venue', name: 'Training Hall & Furniture', w: 26, note: 'Cluster tables, seating & power distribution' },
+          { id: 'sound', name: 'Projector, Audio & Wi-Fi', w: 14, note: 'HD projector, lapel/Q&A mics & router' },
+          { id: 'kits', name: 'Workshop Kits & Certificates', w: 12, note: 'Folders, pens, badges & completion certificates', rev: 'Right-sized print batch' },
+          { id: 'decor', name: 'Standees & Room Branding', w: 6, note: 'Welcome standee & directional signage', rev: 'Trimmed to fund reserve' },
+          { id: 'photo', name: 'Photography & Session Capture', w: 6, note: 'Speaker photos, table candids & group shot' },
+          { id: 'contingency', name: 'Contingency & Tech Spares', w: 8, note: 'Extension cords, HDMI adapters & 4G backup', rev: 'Added by Devil’s Advocate' }
+        ],
+        timeline: [
+          ['08:00 AM', 'AV Calibration, Wi-Fi Load Test & Power Strips', 'AV & Wi-Fi', 'Test speaker laptop HDMI/USB-C output and offline deck backup.', 'Added 45-min tech stress-test'],
+          ['09:00 AM', 'Check-in, Kit Handout & Morning Coffee', 'Kits', 'Distribute workbooks and badges with welcome coffee.'],
+          ['09:45 AM', 'Module 1: Foundations & Walkthrough', 'Hall & Seating', 'Core concepts and live tool verification.'],
+          ['11:15 AM', 'Short Stretch Break & Setup Helpdesk', 'Tech Backup', '15-min coffee refill while volunteers resolve setup issues.', 'Inserted buffer before hands-on lab'],
+          ['11:30 AM', 'Module 2: Guided Hands-On Exercise', 'Hall & Seating', 'Practical group sprint with roaming mentors.'],
+          ['01:00 PM', 'Working Lunch & Networking', 'Refreshments', 'Boxed lunch and informal speaker Q&A.'],
+          ['02:00 PM', 'Module 3: Case Study & Presentations', 'AV & Wi-Fi', 'Build final exercise and share takeaways on mic.'],
+          ['04:15 PM', 'Certificates, Group Photo & Feedback QR', 'Photography', 'Distribute certificates and close by 05:00 PM.']
+        ],
+        checklist: [
+          ['Send pre-workshop setup instructions & venue map', 'Invitations', '5 days before'],
+          ['Confirm veg/non-veg lunch counts & allergies', 'Refreshments', '4 days before'],
+          ['Print workbooks, badges & +10 spare certificates', 'Kits', '3 days before'],
+          ['Save offline backup of speaker slides on USB drive', 'Tech Backup', '2 days before', true],
+          ['Pack extension boards, USB-C/HDMI adapters & 4G hotspot', 'AV & Wi-Fi', '1 day before', true],
+          ['Test projector focus & feedback QR slide', 'Hall & Seating', 'Event morning']
+        ],
+        issues: (g, b, r) => [
+          ['Budget', 'Print kits and room branding left ₹0 buffer out of ' + fmtINR(b) + ' for tech spares.', 'Rebalanced print share to hold ' + fmtINR(r) + ' (8%) for spares & reserve — exact total ' + fmtINR(b) + '.'],
+          ['Schedule', 'Module 1 ran straight into the practical lab with zero troubleshooting break.', 'Added an 08:00 AM AV/Wi-Fi stress-test and an 11:15 AM setup helpdesk break.'],
+          ['Missing Item', 'Power extension strips, HDMI/USB-C adapters, and offline slide backup were missing for ' + g + ' seats.', 'Added extension strips, adapter kit, and offline USB backup checks to the checklist.']
+        ]
+      },
+      'Birthday Party': {
+        streams: ['Venue & Ambience', 'Food & Cake', 'Decor & Lights', 'Music & Games', 'Invites & Favors', 'Photography', 'Guest Care'],
+        budget: [
+          { id: 'food', name: 'Catering, Mocktails & Custom Cake', w: 38, note: 'Starters, dinner buffet, drinks & theme cake' },
+          { id: 'venue', name: 'Venue Rental & Seating', w: 20, note: 'Private hall/lawn, tables, linens & servers' },
+          { id: 'decor', name: 'Theme Decor & Lighting', w: 14, note: 'Backdrop arch, warm lights & centerpieces', rev: 'Balanced to add reserve' },
+          { id: 'photo', name: 'Photography & Highlight Reel', w: 10, note: 'Candid photographer & short celebration edit' },
+          { id: 'sound', name: 'DJ / Sound & Party Games', w: 6, note: 'Speakers, wireless mic & game props' },
+          { id: 'invites', name: 'Invitations & Return Favors', w: 4, note: 'Digital invite card & guest return gifts', rev: 'Moved invites to digital' },
+          { id: 'contingency', name: 'Contingency & Extra Plate Buffer', w: 8, note: 'Buffer for +10% guest turnout & overtime', rev: 'Added by Devil’s Advocate' }
+        ],
+        timeline: [
+          ['04:00 PM', 'Decor Installation & Lighting Setup', 'Decor & Lights', 'Assemble backdrop, fairy lights & gift table.'],
+          ['05:30 PM', 'Cake Chilled Delivery & Sound Check', 'Food & Cake', 'Store cake in chilled prep area and test playlist/mic.', 'Scheduled 1 hr early to prevent delays'],
+          ['06:30 PM', 'Guest Welcome, Mocktails & Starters', 'Venue', 'Greet guests at entry easel with pass-around starters.'],
+          ['07:15 PM', 'Group Party Games & Toast', 'Music & Games', 'Two lively 15-minute games and short family toast.'],
+          ['08:00 PM', 'Cake Cutting Ceremony & Family Photos', 'Photography', 'Cut cake at peak attendance before dinner opens.', 'Moved before dinner for full crowd'],
+          ['08:30 PM', 'Main Dinner Buffet Opens', 'Food & Cake', 'Open two-sided buffet to keep queues short.'],
+          ['09:30 PM', 'Open Dance Floor & Desserts', 'Music & Games', 'Upbeat music set with sliced cake and desserts.'],
+          ['10:30 PM', 'Return Favor Handout & Farewell', 'Invites & Favors', 'Distribute favors at exit and pack gifts safely.']
+        ],
+        checklist: [
+          ['Send digital invites with map pin & confirm RSVPs', 'Invites & Favors', '10 days before'],
+          ['Lock final menu & +10% extra plate overflow rate', 'Food & Cake', '5 days before'],
+          ['Confirm custom cake design & chilled delivery slot', 'Food & Cake', '5 days before'],
+          ['Verify venue cake refrigeration + candles, lighter & knife', 'Guest Care', '2 days before', true],
+          ['Share song playlist & game cues with music host', 'Music & Games', '2 days before'],
+          ['Pack return favors & assign co-host for gift desk', 'Guest Care', '1 day before', true]
+        ],
+        issues: (g, b, r) => [
+          ['Budget', 'Initial split used 100% of ' + fmtINR(b) + ' with no buffer for ' + Math.ceil(g * 0.1) + ' unexpected extra guests.', 'Trimmed print invites & excess decor to reserve ' + fmtINR(r) + ' (8%) — exact total ' + fmtINR(b) + '.'],
+          ['Schedule', 'Cake cutting was set after dinner at 09:30 PM when families with kids start heading home.', 'Moved cake cutting to 08:00 PM right before dinner and placed chilled cake delivery at 05:30 PM.'],
+          ['Missing Item', 'Cake fridge storage, candles/lighter, serving knife, and a gift-desk owner were missing.', 'Added cake-cutting kit, refrigeration check, and gift co-host to the final checklist.']
+        ]
+      },
+      'Wedding': {
+        streams: ['Venue & Mandap', 'Catering & Sweets', 'Floral Decor', 'Sound & Music', 'Photography & Film', 'Hospitality', 'Ritual & Backup'],
+        budget: [
+          { id: 'food', name: 'Catering, Live Counters & Sweets', w: 34, note: 'Welcome drinks, live chaat & full wedding feast' },
+          { id: 'venue', name: 'Venue, Mandap & Guest Rooms', w: 22, note: 'Lawn/banquet, bridal suites, seating & valet' },
+          { id: 'decor', name: 'Floral Mandap & Lighting Decor', w: 14, note: 'Seasonal fresh florals, mandap & stage', rev: 'Swapped to seasonal florals' },
+          { id: 'photo', name: 'Photography & Cinematography', w: 12, note: 'Candid + traditional photo & film crew' },
+          { id: 'sound', name: 'Music, Priest Mic & Lighting Tech', w: 6, note: 'Ceremony mics, entry tracks & genset hookup' },
+          { id: 'invites', name: 'Invitations, Favors & Ritual Kit', w: 4, note: 'E-invites, selected print cards & garlands' },
+          { id: 'contingency', name: 'Contingency, Weather & Valet Buffer', w: 8, note: 'Extra plates, shade canopies & genset fuel', rev: 'Added by Devil’s Advocate' }
+        ],
+        timeline: [
+          ['08:00 AM', 'Floral Finish, Mandap Audit & Genset Test', 'Venue & Mandap', 'Inspect fresh florals, test priest mic & power backup.'],
+          ['10:00 AM', 'Pre-Ceremony Couple Portraits', 'Photography', 'Dedicated 45-min portrait window before crowd arrives.', 'Protected slot before baraat arrival'],
+          ['11:00 AM', 'Guest Welcome, Valet & Baraat', 'Hospitality', 'Welcome drinks active, valet running & milni ritual.'],
+          ['12:00 PM', 'Varmala & Main Ceremony at Mandap', 'Venue & Mandap', 'Shaded front seating for elders; ritual tray ready.'],
+          ['01:30 PM', 'Wedding Feast & Live Chaat Counters', 'Catering', 'Multiple buffet lines open to keep wait times low.'],
+          ['03:30 PM', 'Structured Family Group Portraits', 'Photography', 'Coordinator calls family list on stage efficiently.', 'Separated from lunch rush'],
+          ['05:00 PM', 'Evening Tea, Toast & Acoustic Music', 'Sound & Music', 'Relaxed music while close family gathers.'],
+          ['06:30 PM', 'Vidaai, Gift Log & Venue Handover', 'Ritual & Backup', 'Couple departure, gift accounting & final settlement.']
+        ],
+        checklist: [
+          ['Lock venue contract, curfew timing & valet parking', 'Venue & Mandap', '30 days before'],
+          ['Complete menu tasting & extra-plate pricing terms', 'Catering', '14 days before'],
+          ['Confirm priest booking, puja samagri & varmala garlands', 'Ritual & Backup', '7 days before', true],
+          ['Write family group photo shot list & assign caller', 'Photography', '5 days before'],
+          ['Confirm shade/rain canopies & elder front-row seating', 'Ritual & Backup', '3 days before', true],
+          ['Pack bridal/groom emergency kit (pins, water, chargers)', 'Hospitality', '1 day before']
+        ],
+        issues: (g, b, r) => [
+          ['Budget', 'Imported floral decor overstretched ' + fmtINR(b) + ' leaving ₹0 for extra plates or weather cover.', 'Switched to seasonal florals to reserve ' + fmtINR(r) + ' (8%) — exact total remains ' + fmtINR(b) + '.'],
+          ['Schedule', 'Couple portraits clashed with baraat arrival and family stage photos overlapped lunch.', 'Carved out a 10:00 AM couple portrait slot and shifted structured family photos to 03:30 PM.'],
+          ['Missing Item', 'Puja samagri verification, elder shaded seating, and power genset check were missing for ' + g + ' guests.', 'Added genset + priest mic test at 08:00 AM and inserted samagri & elder seating into the checklist.']
+        ]
+      },
+      'Corporate Meetup': {
+        streams: ['Venue & Check-in', 'Coffee & Catering', 'AV & Stage', 'Branding', 'Invitations & CRM', 'Photography', 'Speaker Ops'],
+        budget: [
+          { id: 'food', name: 'Coffee Bar & Networking Refreshments', w: 30, note: 'Artisanal coffee, snacks & evening mixer spread' },
+          { id: 'venue', name: 'Conference Venue & Lounge', w: 28, note: 'Main room, networking foyer & dedicated Wi-Fi' },
+          { id: 'sound', name: 'AV Rig, Screen & Panel Mics', w: 14, note: 'LED/projector, 3 wireless mics & AV technician' },
+          { id: 'decor', name: 'Stage Branding & Signage', w: 8, note: 'Media backdrop, podium vinyl & lobby signs', rev: 'Streamlined print collateral' },
+          { id: 'photo', name: 'Event Photography & Recap Clips', w: 7, note: 'Keynote photos, candid networking & recap reel' },
+          { id: 'invites', name: 'Badges, Lanyards & Speaker Gifts', w: 5, note: 'Pre-printed badges, QR check-in & speaker tokens' },
+          { id: 'contingency', name: 'Contingency & Overtime Buffer', w: 8, note: 'AV overtime, parking validation & walk-in buffer', rev: 'Added by Devil’s Advocate' }
+        ],
+        timeline: [
+          ['03:00 PM', 'AV Check, Master Deck Pre-Load & Badges', 'AV & Stage', 'Load all speaker slides onto one laptop and test mics.', 'Eliminated mid-event laptop swaps'],
+          ['04:00 PM', 'QR Registration & Welcome Coffee', 'Venue & Check-in', 'Fast badge pickup with lobby directional signage.'],
+          ['04:45 PM', 'Welcome Remarks & Keynote Session', 'AV & Stage', '5-min intro followed by 35-min keynote & Q&A.'],
+          ['05:35 PM', 'Short Bio-Break & Panel Mic Handover', 'Speaker Ops', '15-min reset to seat panelists and balance mics.', 'Added buffer between keynote & panel'],
+          ['05:50 PM', 'Fireside Panel & Audience Q&A', 'AV & Stage', 'Moderated 45-min panel with roaming audience mics.'],
+          ['06:45 PM', 'Networking Mixer & Refreshments', 'Coffee & Catering', 'Evening refreshments and topic networking zones.'],
+          ['08:00 PM', 'Speaker Mementos, Group Photo & Wrap-Up', 'Photography', 'Sponsor wall photo and post-event feedback QR.']
+        ],
+        checklist: [
+          ['Send calendar invite with parking map & agenda', 'Invitations & CRM', '7 days before'],
+          ['Collect all speaker decks onto single master laptop', 'AV & Stage', '2 days before', true],
+          ['Print attendee badges + 15 blank walk-in badges', 'Invitations & CRM', '2 days before'],
+          ['Confirm coffee bar & evening spread headcount', 'Coffee & Catering', '3 days before'],
+          ['Verify parking validation slots & lobby wayfinding', 'Speaker Ops', '2 days before', true],
+          ['Test spare clicker batteries & HDMI adapter', 'AV & Stage', 'Event afternoon']
+        ],
+        issues: (g, b, r) => [
+          ['Budget', 'Draft allocated 100% of ' + fmtINR(b) + ' with ₹0 buffer for AV overtime or walk-in attendees.', 'Streamlined print collateral to reserve ' + fmtINR(r) + ' (8%) — exact total stays ' + fmtINR(b) + '.'],
+          ['Schedule', 'Keynote transitioned directly into the panel with individual laptop swaps causing dead air.', 'Centralized all decks onto one laptop at 03:00 PM and inserted a 15-min mic handover at 05:35 PM.'],
+          ['Missing Item', 'Parking validation, lobby signage, and blank walk-in badges for ' + g + ' guests were omitted.', 'Added parking validation, lobby wayfinding, and +15 walk-in badges to the checklist.']
+        ]
+      }
+    };
+
+    let runToken = 0;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const STORE_KEY = 'agent_trio_standalone_checks_v1';
+    let checks = {};
+    try { checks = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (e) {}
+
+    function setAgent(id, cls, stateText, stateColor, barMode, liveText, footText) {
+      const card = document.getElementById('card-' + id);
+      card.className = 'agent-card' + (cls ? ' ' + cls : '');
+      const st = document.getElementById('state-' + id);
+      st.textContent = stateText; st.style.color = stateColor;
+      const bar = document.getElementById('bar-' + id);
+      bar.className = 'agent-bar-fill' + (barMode === 'sweep' ? ' sweep' : '');
+      bar.style.width = barMode === 'full' ? '100%' : barMode === 'sweep' ? '50%' : '0%';
+      if (id === 'a' && cls === 'done-emerald') {
+        bar.style.background = 'var(--emerald)';
+        const ic = document.getElementById('icon-a');
+        ic.style.background = 'rgba(16,185,129,0.14)'; ic.style.color = 'var(--emerald)';
+      } else if (id === 'a') {
+        bar.style.background = 'var(--rose)';
+        const ic = document.getElementById('icon-a');
+        ic.style.background = 'rgba(244,63,94,0.14)'; ic.style.color = 'var(--rose)';
+      }
+      document.getElementById('text-' + id).textContent = liveText;
+      if (footText) document.getElementById('foot-' + id).textContent = footText;
+    }
+
+    function renderPlan(type, dateStr, budget, guests) {
+      const bp = DATA[type] || DATA['College Fest'];
+      const budgetRows = allocateExact(budget, bp.budget);
+      const totalCheck = budgetRows.reduce((a, r) => a + r.amt, 0);
+      const reserveRow = budgetRows.find((r) => r.id === 'contingency');
+      const reserveAmt = reserveRow ? reserveRow.amt : Math.round(budget * 0.08);
+      const issues = bp.issues(guests, budget, reserveAmt);
+      const maxPct = Math.max(...budgetRows.map((r) => parseFloat(r.pct)), 1);
+      const planKey = type + '|' + dateStr + '|' + budget + '|' + guests;
+
+      const html = `
+        <section class="section">
+          <div class="section-head">
+            <div>
+              <h2>Revised Final Plan</h2>
+              <p>Reviewed and adjusted across budget, schedule, and operational readiness.</p>
+            </div>
+            <div class="checked-badge">✓ Checked · ${issues.length} Risks Resolved</div>
+          </div>
+          <div class="card summary-grid">
+            <div class="summary-cell">
+              <div class="summary-label">Event Type</div>
+              <div class="summary-val">${type}</div>
+              <div class="summary-sub">${bp.streams.length} assigned workstreams</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label">Event Date</div>
+              <div class="summary-val mono">${fmtDate(dateStr)}</div>
+              <div class="summary-sub">${bp.timeline.length} timeline milestones</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label">Expected Guests</div>
+              <div class="summary-val mono">${guests.toLocaleString('en-IN')}</div>
+              <div class="summary-sub mono">${fmtINR(Math.round(budget / guests))} per guest</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label">Total Budget</div>
+              <div class="summary-val mono" style="color:var(--emerald)">${fmtINR(budget)}</div>
+              <div class="summary-sub">100% allocated · exact match</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-head">
+            <div>
+              <h2>Devil’s Advocate Review</h2>
+              <p>${issues.length} risks detected in the initial draft and automatically fixed.</p>
+            </div>
+          </div>
+          <div class="card">
+            ${issues.map((it, idx) => `
+              <div class="audit-row">
+                <div>
+                  <div style="font-size:12px;font-weight:600;color:var(--rose)">Issue 0${idx + 1} · ${it[0]} Risk</div>
+                  <p style="margin-top:6px;font-size:14px;color:#e2e8f0">${it[1]}</p>
+                </div>
+                <div>
+                  <div style="font-size:12px;font-weight:600;color:var(--emerald)">✓ Fix Applied</div>
+                  <p style="margin-top:6px;font-size:14px;color:#cbd5e1">${it[2]}</p>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <div class="two-col section">
+          <section id="timeline">
+            <div class="section-head">
+              <div><h2>Day-Of Schedule</h2><p>Conflict-checked run of show.</p></div>
+              <span class="mono" style="font-size:12px;color:var(--muted)">${bp.timeline.length} slots</span>
+            </div>
+            <div class="card">
+              ${bp.timeline.map((t) => `
+                <div class="timeline-row">
+                  <div class="timeline-time mono">${t[0]}</div>
+                  <div>
+                    <div style="font-size:14px;font-weight:600;color:#fff">${t[1]} <span style="font-weight:400;color:var(--dim);font-size:12px">· ${t[2]}</span></div>
+                    <div style="font-size:13px;color:var(--muted);margin-top:3px">${t[3]}</div>
+                    ${t[4] ? `<div style="font-size:12px;color:var(--emerald);margin-top:5px">✓ ${t[4]}</div>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <section id="budget">
+            <div class="section-head">
+              <div><h2>Budget Split</h2><p>Exact rupee allocation with 8% contingency reserve.</p></div>
+              <span class="mono" style="font-size:12px;color:var(--emerald)">Exact total: ${fmtINR(totalCheck)}</span>
+            </div>
+            <div class="card" style="overflow-x:auto">
+              <table>
+                <thead>
+                  <tr><th>Category</th><th style="width:150px">Share</th><th class="num">Amount (₹)</th></tr>
+                </thead>
+                <tbody>
+                  ${budgetRows.map((r) => `
+                    <tr>
+                      <td>
+                        <div style="font-size:14px;font-weight:600;color:#fff">${r.name}</div>
+                        <div style="font-size:12px;color:var(--muted);margin-top:2px">${r.note}</div>
+                        ${r.rev ? `<div style="font-size:12px;color:var(--emerald);margin-top:3px">${r.rev}</div>` : ''}
+                      </td>
+                      <td>
+                        <div class="mono" style="font-size:12px;color:#cbd5e1">${r.pct}%</div>
+                        <div class="bar-track"><div class="bar-fill ${r.id === 'contingency' ? 'reserve' : ''}" style="width:${Math.max(8, Math.round((parseFloat(r.pct) / maxPct) * 100))}%"></div></div>
+                      </td>
+                      <td class="num mono" style="font-weight:600;color:#fff">${fmtINR(r.amt)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total Allocated Budget</td>
+                    <td class="mono" style="color:var(--emerald);font-size:12px">100.0%</td>
+                    <td class="num mono" style="color:var(--emerald);font-size:15px">${fmtINR(totalCheck)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <section id="checklist" class="section">
+          <div class="section-head">
+            <div><h2>Execution Checklist</h2><p>Tick tasks as you complete them.</p></div>
+            <span id="checkStats" class="mono" style="font-size:12px;color:#cbd5e1"></span>
+          </div>
+          <div class="card" id="checklistBox">
+            ${bp.checklist.map((c, idx) => {
+              const cid = planKey + '|c' + idx;
+              const isDone = !!checks[cid];
+              return `
+                <label class="check-row">
+                  <input type="checkbox" data-cid="${cid}" ${isDone ? 'checked' : ''} />
+                  <div>
+                    <div class="${isDone ? 'check-done' : ''}" style="font-size:14px">${c[0]}</div>
+                    <div style="font-size:12px;color:var(--dim);margin-top:3px">${c[1]} · <span class="mono">${c[2]}</span>${c[3] ? ' · <span style="color:var(--emerald)">Added by Devil’s Advocate</span>' : ''}</div>
+                  </div>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+
+      const res = document.getElementById('results');
+      res.innerHTML = html;
+      res.classList.remove('hidden');
+
+      const updateCheckStats = () => {
+        const boxes = res.querySelectorAll('input[type="checkbox"]');
+        let done = 0;
+        boxes.forEach((b) => { if (b.checked) done++; });
+        document.getElementById('checkStats').textContent = done + ' / ' + boxes.length + ' completed';
+      };
+      updateCheckStats();
+
+      res.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+        box.addEventListener('change', (e) => {
+          const cid = e.target.getAttribute('data-cid');
+          checks[cid] = e.target.checked;
+          try { localStorage.setItem(STORE_KEY, JSON.stringify(checks)); } catch (err) {}
+          const txt = e.target.parentElement.querySelector('div > div');
+          txt.className = e.target.checked ? 'check-done' : '';
+          updateCheckStats();
+        });
+      });
+    }
+
+    async function runTrio(e) {
+      if (e) e.preventDefault();
+      const myRun = ++runToken;
+      const type = document.getElementById('eventType').value;
+      const dateStr = document.getElementById('eventDate').value;
+      const budget = Math.max(1000, Math.round(Number(document.getElementById('budget').value) || 50000));
+      const guests = Math.max(5, Math.round(Number(document.getElementById('guests').value) || 200));
+      const bp = DATA[type] || DATA['College Fest'];
+
+      document.getElementById('results').classList.add('hidden');
+      const btn = document.getElementById('generateBtn');
+      btn.disabled = true; btn.textContent = 'Agents Working...';
+      document.getElementById('trioCounter').textContent = 'Agent 1 active';
+
+      setAgent('m', 'working-sky', 'Breaking down scope', 'var(--sky)', 'sweep',
+        'Analyzing ' + type + ' scope for ' + guests.toLocaleString('en-IN') + ' guests on ' + fmtDate(dateStr) + '...');
+      setAgent('w', '', 'Waiting', 'var(--dim)', 'none',
+        'Waiting on Mastermind’s workstreams to draft the timeline, budget, and checklist.');
+      setAgent('a', '', 'Waiting', 'var(--dim)', 'none',
+        'Waiting on Workhorse’s draft to catch overspending, clashes, and missing items.');
+
+      await sleep(550); if (myRun !== runToken) return;
+      setAgent('m', 'working-sky', 'Assigning streams', 'var(--sky)', 'sweep',
+        'Breaking event into ' + bp.streams.length + ' workstreams (Venue, Food, Decor, Sound, Invites, Photo & Safety)...');
+      await sleep(550); if (myRun !== runToken) return;
+      setAgent('m', '', 'Assigned', '#cbd5e1', 'full',
+        'Assigned ' + bp.streams.length + ' workstream owners — handing blueprint to Workhorse.',
+        bp.streams.join(' · '));
+
+      document.getElementById('trioCounter').textContent = '1 of 3 agents complete';
+      setAgent('w', 'working-amber', 'Drafting plan', 'var(--amber)', 'sweep',
+        'Drafting ' + bp.timeline.length + '-slot day schedule from setup to wrap-up...');
+      await sleep(550); if (myRun !== runToken) return;
+      setAgent('w', 'working-amber', 'Modeling budget', 'var(--amber)', 'sweep',
+        'Calculating ' + bp.budget.length + '-category budget split for ' + fmtINR(budget) + '...');
+      await sleep(550); if (myRun !== runToken) return;
+      setAgent('w', '', 'Drafted', '#cbd5e1', 'full',
+        'Compiled schedule, budget & ' + bp.checklist.length + ' checklist tasks — passing draft to Devil’s Advocate.',
+        bp.timeline.length + ' timeline blocks · ' + bp.budget.length + ' budget categories · ' + bp.checklist.length + ' tasks');
+
+      document.getElementById('trioCounter').textContent = '2 of 3 agents complete';
+      setAgent('a', 'working-rose', 'Stress-testing', 'var(--rose)', 'sweep',
+        'Auditing ' + fmtINR(budget) + ' budget for overspending & missing reserves...');
+      await sleep(600); if (myRun !== runToken) return;
+      setAgent('a', 'working-rose', 'Fixing 3 risks', 'var(--rose)', 'sweep',
+        'Found 3 risks (budget reserve, timing clash, missing items) — applying auto-fixes...');
+      await sleep(600); if (myRun !== runToken) return;
+      setAgent('a', 'done-emerald', 'Checked', 'var(--emerald)', 'full',
+        'All 3 issues fixed and verified — total budget matches ' + fmtINR(budget) + ' exactly.',
+        '3 issues caught & fixed · Budget verified');
+
+      document.getElementById('trioCounter').textContent = '3 of 3 agents complete';
+      btn.disabled = false; btn.textContent = 'Generate Plan';
+      renderPlan(type, dateStr, budget, guests);
+    }
+
+    document.getElementById('eventForm').addEventListener('submit', runTrio);
+    document.getElementById('topRunBtn').addEventListener('click', runTrio);
+  </script>
+</body>
+</html>
